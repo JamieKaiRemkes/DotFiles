@@ -1,6 +1,9 @@
 [user]
-	name = Remkes, Jamie
-	email = jamie.remkes@wartsila.com
+	name = Remkes, Jamie Kai
+	email = jamie.remkes@jkr.digital
+
+[includeIf "gitdir:~/Code/Lab/"]
+    path = ~/.gitconfig-lab
 
 [includeIf "gitdir:~/Code/JKR/"]
     path = ~/.gitconfig-jkr
