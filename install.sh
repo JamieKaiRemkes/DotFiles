@@ -1,22 +1,30 @@
 #!/usr/bin/env bash
 # Dotfiles installer — bootstraps a new machine from the bare git repo.
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/JamieKaiRemkes/DotFiles/main/install.sh | bash
+#   curl -fsSL https://git.jkr.digital/kai/DotFiles/raw/branch/main/install.sh | bash
 #   — or —
-#   bash install.sh [--branch <branch>] [--ssh-key <path>]
+#   bash install.sh [--branch <branch>] [--ssh-key <path>] [--remote <url>]
+#
+# Modes:
+#   (default)      Install & sync back to the canonical repo (pushes where it cloned from).
+#   --remote <url> Start your own copy: the canonical repo becomes `upstream`, <url>
+#                  becomes `origin`; `dot sync` pulls upstream and pushes to origin.
 set -euo pipefail
 
 # ── Defaults ──────────────────────────────────────────────
-DOTFILES_REPO="git@github.com:JamieKaiRemkes/DotFiles.git"
+DOTFILES_REPO_HTTPS="https://git.jkr.digital/kai/DotFiles.git"
+DOTFILES_REPO_SSH="git@git.jkr.digital:kai/DotFiles.git"
 DOTFILES_DIR="$HOME/.dotfiles"
 BRANCH="main"
-SSH_KEY="$HOME/.ssh/github"
+SSH_KEY="$HOME/.ssh/git.jkr.digital"
+REMOTE_URL=""
 
 # ── Parse arguments ───────────────────────────────────────
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --branch)  BRANCH="$2";  shift 2 ;;
         --ssh-key) SSH_KEY="$2"; shift 2 ;;
+        --remote)  REMOTE_URL="$2"; shift 2 ;;
         *)         echo "Unknown option: $1"; exit 1 ;;
     esac
 done
@@ -104,20 +112,50 @@ ok "Oh My Zsh ready"
 # ── 5. Clone dotfiles bare repo ──────────────────────────
 info "Checking dotfiles repo…"
 
+# Define the dot alias for this session
+dot() { git --git-dir="$DOTFILES_DIR" --work-tree="$HOME" "$@"; }
+
+# Clone the canonical bare repo: public HTTPS first (no account needed), SSH fallback.
+clone_dotfiles() {
+    if git clone --bare "$DOTFILES_REPO_HTTPS" "$DOTFILES_DIR" 2>/dev/null; then
+        ok "Cloned over public HTTPS"
+        return 0
+    fi
+    rm -rf "$DOTFILES_DIR"
+    warn "HTTPS clone failed — falling back to SSH"
+    if [[ -f "$SSH_KEY" ]]; then
+        git clone --bare -c "core.sshCommand=ssh -i $SSH_KEY" "$DOTFILES_REPO_SSH" "$DOTFILES_DIR"
+    else
+        warn "SSH key $SSH_KEY not found — using the default SSH config"
+        warn "If the clone fails, add an SSH key for git.jkr.digital and pass --ssh-key ~/.ssh/<key>"
+        git clone --bare "$DOTFILES_REPO_SSH" "$DOTFILES_DIR"
+    fi
+    ok "Cloned over SSH"
+}
+
 if [[ ! -d "$DOTFILES_DIR" ]]; then
     info "Cloning dotfiles bare repo…"
+    clone_dotfiles
+
     if [[ -f "$SSH_KEY" ]]; then
-        git clone --bare -c "core.sshCommand=ssh -i $SSH_KEY" "$DOTFILES_REPO" "$DOTFILES_DIR"
+        dot config core.sshCommand "ssh -i $SSH_KEY"
+    fi
+
+    if [[ -n "$REMOTE_URL" ]]; then
+        info "Copy mode — setting up your own remote…"
+        dot remote rename origin upstream
+        dot remote add origin "$REMOTE_URL"
+        info "Pushing all branches to $REMOTE_URL…"
+        dot push origin --all
+        ok "Your copy is live at $REMOTE_URL"
+        info "dot sync will pull from upstream (kai/DotFiles) and push to origin (your copy)"
     else
-        warn "SSH key $SSH_KEY not found — cloning with default SSH config"
-        git clone --bare "$DOTFILES_REPO" "$DOTFILES_DIR"
+        # Pushes go over SSH to the same repo we cloned from
+        dot remote set-url --push origin "$DOTFILES_REPO_SSH"
     fi
 else
     ok "Dotfiles repo already exists at $DOTFILES_DIR"
 fi
-
-# Define the dot alias for this session
-dot() { git --git-dir="$DOTFILES_DIR" --work-tree="$HOME" "$@"; }
 
 # Hide untracked files (essential for bare-repo-as-dotfiles pattern)
 dot config status.showUntrackedFiles no
@@ -168,5 +206,5 @@ ok "Installation complete!"
 info "Next steps:"
 echo "  1. Restart your shell or run: exec zsh"
 echo "  2. If using a device-specific branch, run: dot checkout <branch>"
-echo "  3. Add your SSH keys to ~/.ssh/ if not already present"
+echo "  3. Sync with: dot sync (push needs an SSH key for git.jkr.digital)"
 echo ""

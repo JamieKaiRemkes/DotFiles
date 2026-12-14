@@ -1,5 +1,7 @@
 # Dotfiles
 
+Repo: <https://git.jkr.digital/kai/DotFiles>
+
 ## Pattern
 This repo is meant for dotfile storage inspired by [this](https://www.atlassian.com/git/tutorials/dotfiles) article. Using a bare git repo makes git the only requirement to setup a new machine or to sync config across devices.
 
@@ -7,23 +9,38 @@ This repo is meant for dotfile storage inspired by [this](https://www.atlassian.
 Use branches to store config differences for different devices. This way you can still sync changes trough the main branch and use the branch as a device specific "patch" to apply minor changes.
 
 ## Quick Install
-On a fresh machine, set your GitHub PAT and run:
+
+### On your own machine
+One line — installs and syncs back to the repo it cloned from (`kai/DotFiles`):
 ```sh
-export GITHUB_PAT="ghp_..."
-curl -fsSL -H "Authorization: token $GITHUB_PAT" \
-  https://raw.githubusercontent.com/JamieKaiRemkes/DotFiles/main/install.sh | bash
+curl -fsSL https://git.jkr.digital/kai/DotFiles/raw/branch/main/install.sh | bash
 ```
 
-With options:
+### Start your own copy
+One line — clones this repo as `upstream`, pushes everything to *your* remote as
+`origin`, and `dot sync` pulls updates from here and pushes to your copy.
+The source clone is anonymous (public HTTPS) — the only credentials needed are
+for *your* remote. Create the empty target repo first (any Forgejo, GitHub, …
+remote, SSH or HTTPS URL), then:
 ```sh
-export GITHUB_PAT="ghp_..."
-curl -fsSL -H "Authorization: token $GITHUB_PAT" \
-  https://raw.githubusercontent.com/JamieKaiRemkes/DotFiles/main/install.sh \
-  | bash -s -- --branch my-device --ssh-key ~/.ssh/my_key
+curl -fsSL https://git.jkr.digital/kai/DotFiles/raw/branch/main/install.sh \
+  | bash -s -- --remote git@git.jkr.digital:you/DotFiles.git
 ```
 
-> Create a **fine-grained personal access token** with `Contents: read` scope on this repo.
-> The installer reads `$GITHUB_PAT` from the environment to clone via HTTPS when no SSH key is available yet.
+Both accept options:
+```sh
+curl -fsSL https://git.jkr.digital/kai/DotFiles/raw/branch/main/install.sh \
+  | bash -s -- --branch my-device --ssh-key ~/.ssh/git.jkr.digital --remote <url>
+```
+
+> **Note:** public repos on `git.jkr.digital` clone over HTTPS anonymously —
+> no account or token needed. (There's no such thing as anonymous SSH clone:
+> SSH always requires a registered key, so the public read path is HTTPS.) The
+> installer routes pushes over SSH (`git@git.jkr.digital:kai/DotFiles.git`), so
+> `dot sync` needs an SSH key for `git.jkr.digital` (e.g.
+> `~/.ssh/git.jkr.digital`, picked up automatically, or pass
+> `--ssh-key ~/.ssh/<key>`). HTTPS push also works if you prefer an access
+> token: `git remote set-url --push origin https://<user>:<token>@git.jkr.digital/kai/DotFiles.git`.
 
 The installer handles:
 - **zsh** — installs & sets as default shell
@@ -45,8 +62,15 @@ sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/too
 ```
 
 ### Clone the repo
+Over public HTTPS (pushes are routed over SSH automatically):
 ```sh
-git clone --bare -c "core.sshCommand=ssh -i ~/.ssh/github" git@github.com:JamieKaiRemkes/DotFiles.git ~/.dotfiles
+git clone --bare https://git.jkr.digital/kai/DotFiles.git ~/.dotfiles
+git --git-dir=$HOME/.dotfiles remote set-url --push origin git@git.jkr.digital:kai/DotFiles.git
+```
+
+Or fully over SSH:
+```sh
+git clone --bare -c "core.sshCommand=ssh -i ~/.ssh/git.jkr.digital" git@git.jkr.digital:kai/DotFiles.git ~/.dotfiles
 ```
 
 ### Checkout
@@ -67,7 +91,7 @@ dot <command> [args]
 
 | Command | Description |
 |---|---|
-| `dot sync` | Pull (rebase + autostash) and push |
+| `dot sync` | Pull (rebase + autostash) and push — pulls `upstream` first in copy mode |
 | `dot brew-sync` | Install remote Brewfile packages, dump local state, commit & push |
 | `dot install` | Run the full dotfiles installer |
 | `dot edit` | Open dotfiles in VS Code |
