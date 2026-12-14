@@ -111,6 +111,7 @@ fi
   . ~/.asdf/plugins/java/set-java-home.zsh
 
 export JAVA_HOME="$(asdf where java)"
+export PATH="${ASDF_DATA_DIR:-$HOME/.asdf}/shims:$PATH"
 
 # # Direnv
 [[ -x $(which direnv) ]] &&
