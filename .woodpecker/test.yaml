@@ -1,0 +1,5 @@
+steps:
+  - name: test
+    image: alpine:3.21
+    commands:
+      - echo "Woodpecker is working"
